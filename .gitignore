@@ -1,0 +1,27 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Distribution / packaging
+dist/
+build/
+*.egg-info/
+
+# Virtual environments
+venv/
+env/
+.env
+
+# Node modules
+node_modules/
+
+# Production build (React)
+build/
+
+# Logs
+*.log
+
+# Local files
+TODO
+CLAUDE.md
