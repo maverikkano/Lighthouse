@@ -5,12 +5,13 @@ import { analyzePage } from '../../lib/analyze';
 import { AnalyzeError } from '../../lib/api';
 import { collectLinkCandidates, rankCandidates } from '../../lib/discover';
 import { clearHighlights, highlightFindings } from '../../lib/highlight';
+import { runWithHostPermission } from '../../lib/inject';
 import {
   buildPageContent,
   extractPageText,
   type PageContent,
 } from '../../lib/page-extract';
-import { requestOriginPermission } from '../../lib/permissions';
+import { requestAnyHostPermission, requestOriginPermission } from '../../lib/permissions';
 import { getBackendUrl } from '../../lib/settings';
 import type { AnalyzeResponse, PolicyCandidate, Severity } from '../../lib/types';
 
@@ -28,34 +29,41 @@ async function activeTab() {
   return tab;
 }
 
-async function readActivePage(): Promise<PageContent> {
+async function injectIntoActiveTab<T>(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  func: (...args: any[]) => T,
+  args: unknown[],
+): Promise<{ tab: chrome.tabs.Tab; value: T }> {
   const tab = await activeTab();
-  const [injection] = await chrome.scripting.executeScript({
-    target: { tabId: tab.id! },
-    func: extractPageText,
-    args: [],
-  });
-  const text = typeof injection?.result === 'string' ? injection.result : '';
+  const value = (await runWithHostPermission({
+    url: tab.url ?? '',
+    requestPermission: requestOriginPermission,
+    requestAnyHost: requestAnyHostPermission,
+    execute: async () => {
+      const [injection] = await chrome.scripting.executeScript({
+        target: { tabId: tab.id! },
+        func,
+        args,
+      });
+      return injection?.result;
+    },
+  })) as T;
+  return { tab, value };
+}
+
+async function readActivePage(): Promise<PageContent> {
+  const { tab, value } = await injectIntoActiveTab(extractPageText, []);
+  const text = typeof value === 'string' ? value : '';
   return buildPageContent(tab.url ?? '', tab.title ?? '', text);
 }
 
 async function paintHighlights(findings: AnalyzeResponse['findings']): Promise<void> {
-  const tab = await activeTab();
-  await chrome.scripting.executeScript({
-    target: { tabId: tab.id! },
-    func: highlightFindings,
-    args: [findings],
-  });
+  await injectIntoActiveTab(highlightFindings, [findings]);
 }
 
 async function clearActiveHighlights(): Promise<void> {
   try {
-    const tab = await activeTab();
-    await chrome.scripting.executeScript({
-      target: { tabId: tab.id! },
-      func: clearHighlights,
-      args: [],
-    });
+    await injectIntoActiveTab(clearHighlights, []);
   } catch {
     // Nothing to clear if the tab is gone.
   }
@@ -100,13 +108,8 @@ export default function App() {
     setCandidates(null);
     setStatus('Looking for policy links…');
     try {
-      const tab = await activeTab();
-      const [injection] = await chrome.scripting.executeScript({
-        target: { tabId: tab.id! },
-        func: collectLinkCandidates,
-        args: [],
-      });
-      const links = Array.isArray(injection?.result) ? injection.result : [];
+      const { value } = await injectIntoActiveTab(collectLinkCandidates, []);
+      const links = Array.isArray(value) ? value : [];
       const ranked = rankCandidates(links);
       setCandidates(ranked);
       if (ranked.length === 0) {

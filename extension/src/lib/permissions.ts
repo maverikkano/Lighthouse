@@ -12,3 +12,19 @@ export async function requestOriginPermission(origin: string): Promise<boolean> 
     return false;
   }
 }
+
+/**
+ * Fallback for when the tab's URL is hidden (no host access yet, and no `tabs`
+ * permission). The user still has to approve, and this is what makes the
+ * side panel work when it was opened from Chrome's own side-panel menu rather
+ * than the extension action.
+ */
+export async function requestAnyHostPermission(): Promise<boolean> {
+  try {
+    return await chrome.permissions.request({
+      origins: ['https://*/*', 'http://*/*'],
+    });
+  } catch {
+    return false;
+  }
+}
