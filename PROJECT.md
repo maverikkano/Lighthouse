@@ -56,11 +56,12 @@ backend/          FastAPI app
   pyproject.toml
 extension/        Chrome MV3
   src/
-    sidepanel/    results UI
-    options/      settings
-    content/      detection + extraction
-    background/   service worker (no LLM calls)
+    entrypoints/
+      sidepanel/  results UI (runs the analysis)
+      options/    settings
+      background/ service worker (no LLM calls, no fetch)
     lib/          detector, extractor, api client, cache, types
+  tests/
   wxt.config.ts
   package.json
 ```
