@@ -17,6 +17,9 @@ class Settings(BaseSettings):
 
     llm_model: str = "groq/llama-3.3-70b"
     llm_api_key: str | None = None
+    # Set for an OpenAI-compatible gateway; the model prefix is then ignored and
+    # the request is routed as openai/<model> to this base URL.
+    llm_api_base: str | None = None
     database_url: str = "sqlite:///./lighthouse.db"
     cors_allow_origins: list[str] = ["*"]
     log_level: str = "info"

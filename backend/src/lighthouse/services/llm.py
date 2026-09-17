@@ -29,13 +29,27 @@ class LiteLLMClient:
     def __init__(self, settings: Settings) -> None:
         self._model = settings.llm_model
         self._api_key = settings.llm_api_key
+        self._api_base = settings.llm_api_base
+
+    def _request_kwargs(self) -> dict:
+        if not self._api_base:
+            return {"model": self._model}
+
+        # An explicit base URL means an OpenAI-compatible gateway. The model id
+        # is passed through verbatim (gateways often include a vendor prefix),
+        # and we speak the OpenAI wire format to that base.
+        return {
+            "model": self._model,
+            "api_base": self._api_base,
+            "custom_llm_provider": "openai",
+        }
 
     def complete(self, *, system: str, user: str) -> str:
         import litellm
 
         try:
             response = litellm.completion(
-                model=self._model,
+                **self._request_kwargs(),
                 api_key=self._api_key,
                 messages=[
                     {"role": "system", "content": system},
